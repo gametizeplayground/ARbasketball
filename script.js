@@ -95,7 +95,9 @@ function setupThreeJS() {
             console.log('3D Basketball model loaded successfully!');
         },
         function(xhr) {
-            console.log('Loading basketball model: ' + (xhr.loaded / xhr.total * 100) + '%');
+            if (xhr.total > 0) {
+                console.log('Loading basketball model: ' + Math.round(xhr.loaded / xhr.total * 100) + '%');
+            }
         },
         function(error) {
             console.error('Error loading basketball model:', error);
