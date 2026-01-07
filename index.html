@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AR Basketball - Face Filter Game</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="threeCanvas"></canvas>
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="hud hidden" id="hud">
+            <div class="hud-panel">
+                <div class="hud-label">Time</div>
+                <div class="hud-value" id="timer">30</div>
+            </div>
+            <div class="hud-panel">
+                <div class="hud-label score-label">Score</div>
+                <div class="hud-value" id="score">0</div>
+            </div>
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="loading-spinner"></div>
+            <div>Loading Face Detection...</div>
+        </div>
+        
+        <div class="start-screen hidden" id="startScreen">
+            <div class="basketball-icon">🏀</div>
+            <div class="title">AR HOOPS</div>
+            <div class="subtitle">Move your head to catch basketballs in the net! Open your mouth to eat chips for +2 points!</div>
+            <button class="start-btn" id="startBtn">PLAY NOW</button>
+            <div class="permission-text">📷 Camera access required</div>
+        </div>
+        
+        <div class="game-over-screen hidden" id="gameOverScreen">
+            <div class="title">GAME OVER!</div>
+            <div class="subtitle">Amazing catches!</div>
+            <div class="final-score" id="finalScore">0</div>
+            <div class="subtitle">basketballs scored</div>
+            <button class="start-btn" id="restartBtn">PLAY AGAIN</button>
+        </div>
+        
+        <div class="watermark">
+            <img src="assets/powered by (g).png" alt="Powered by G">
+        </div>
+    </div>
+
+    <!-- MediaPipe Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    
+    <!-- Three.js for 3D basketball rendering (using r128 which supports global THREE) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+    <!-- Game Script -->
+    <script src="script.js"></script>
+</body>
+</html>
