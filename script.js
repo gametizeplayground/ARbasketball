@@ -38,6 +38,13 @@ const finalScoreDisplay = document.getElementById('finalScore');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
 
+// Mobile detection - use 2D basketballs on mobile devices
+function isMobileDevice() {
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+           (window.innerWidth <= 768 && window.innerHeight <= 1024) ||
+           ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+}
+
 // Three.js Setup for 3D Basketball
 let threeScene, threeCamera, threeRenderer;
 let threeCanvas;
@@ -45,12 +52,20 @@ let basketballModel = null;
 let basketballModelLoaded = false;
 
 function setupThreeJS() {
+    // Skip 3D setup on mobile devices - use 2D basketballs instead
+    if (isMobileDevice()) {
+        console.log('Mobile device detected - using 2D basketballs');
+        basketballModelLoaded = false;
+        return;
+    }
+    
     threeCanvas = document.getElementById('threeCanvas');
     
     // Ensure canvas has proper dimensions (critical for mobile)
     const container = document.querySelector('.game-container');
     if (!threeCanvas || !container) {
         console.error('Canvas or container not found');
+        basketballModelLoaded = false;
         return;
     }
     
@@ -318,14 +333,19 @@ class Ball {
         this.caught = false;
         this.catchAnimation = 0;
         
-        // Create 3D mesh if model is loaded
+        // Create 3D mesh if model is loaded (skip on mobile)
         this.mesh = null;
-        if (basketballModelLoaded && basketballModel) {
-            this.mesh = basketballModel.clone();
-            // Scale the model based on ball size
-            const scale = this.size * 0.5;
-            this.mesh.scale.set(scale, scale, scale);
-            threeScene.add(this.mesh);
+        if (!isMobileDevice() && basketballModelLoaded && basketballModel && threeScene) {
+            try {
+                this.mesh = basketballModel.clone();
+                // Scale the model based on ball size
+                const scale = this.size * 0.5;
+                this.mesh.scale.set(scale, scale, scale);
+                threeScene.add(this.mesh);
+            } catch (error) {
+                console.warn('Failed to create 3D mesh, using 2D fallback:', error);
+                this.mesh = null;
+            }
         }
     }
     
@@ -831,8 +851,8 @@ function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
     if (gameState === 'playing' || gameState === 'ready') {
-        // Render 3D basketballs
-        if (threeRenderer && threeScene && threeCamera && threeCanvas && threeCanvas.width > 0 && threeCanvas.height > 0) {
+        // Render 3D basketballs (skip on mobile - use 2D instead)
+        if (!isMobileDevice() && threeRenderer && threeScene && threeCamera && threeCanvas && threeCanvas.width > 0 && threeCanvas.height > 0) {
             try {
                 threeRenderer.render(threeScene, threeCamera);
             } catch (error) {
