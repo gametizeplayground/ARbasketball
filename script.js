@@ -47,26 +47,55 @@ let basketballModelLoaded = false;
 function setupThreeJS() {
     threeCanvas = document.getElementById('threeCanvas');
     
+    // Ensure canvas has proper dimensions (critical for mobile)
+    const container = document.querySelector('.game-container');
+    if (!threeCanvas || !container) {
+        console.error('Canvas or container not found');
+        return;
+    }
+    
+    // Set canvas dimensions explicitly
+    threeCanvas.width = container.clientWidth || window.innerWidth;
+    threeCanvas.height = container.clientHeight || window.innerHeight;
+    
     // Create scene
     threeScene = new THREE.Scene();
     
     // Create camera (orthographic for 2D-like rendering)
+    // Use actual canvas dimensions, fallback to container if needed
+    const width = threeCanvas.width || container.clientWidth || 450;
+    const height = threeCanvas.height || container.clientHeight || 800;
+    
     threeCamera = new THREE.OrthographicCamera(
-        -threeCanvas.width / 2, threeCanvas.width / 2,
-        threeCanvas.height / 2, -threeCanvas.height / 2,
+        -width / 2, width / 2,
+        height / 2, -height / 2,
         0.1, 1000
     );
     threeCamera.position.z = 100;
     
-    // Create renderer with transparency
-    threeRenderer = new THREE.WebGLRenderer({ 
-        canvas: threeCanvas, 
+    // Create renderer with mobile-friendly settings
+    const rendererOptions = {
+        canvas: threeCanvas,
         alpha: true,
-        antialias: true 
-    });
-    threeRenderer.setSize(threeCanvas.width, threeCanvas.height);
-    threeRenderer.setPixelRatio(window.devicePixelRatio);
+        antialias: false,  // Disable antialiasing on mobile for better performance
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: false
+    };
+    
+    threeRenderer = new THREE.WebGLRenderer(rendererOptions);
+    
+    // Cap pixel ratio on mobile to improve performance
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    threeRenderer.setPixelRatio(pixelRatio);
+    threeRenderer.setSize(width, height);
     threeRenderer.setClearColor(0x000000, 0);
+    
+    // Verify WebGL context was created
+    if (!threeRenderer.getContext()) {
+        console.error('WebGL context creation failed, falling back to 2D');
+        basketballModelLoaded = false;
+        return;
+    }
     
     // Add lighting for realistic 3D look
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
@@ -110,15 +139,25 @@ function setupThreeJS() {
 function resizeThreeJS() {
     if (threeCamera && threeRenderer && threeCanvas) {
         const container = document.querySelector('.game-container');
-        threeCanvas.width = container.clientWidth;
-        threeCanvas.height = container.clientHeight;
+        const width = container.clientWidth || window.innerWidth;
+        const height = container.clientHeight || window.innerHeight;
         
-        threeCamera.left = -threeCanvas.width / 2;
-        threeCamera.right = threeCanvas.width / 2;
-        threeCamera.top = threeCanvas.height / 2;
-        threeCamera.bottom = -threeCanvas.height / 2;
-        threeCamera.updateProjectionMatrix();
-        threeRenderer.setSize(threeCanvas.width, threeCanvas.height);
+        // Ensure minimum dimensions
+        if (width > 0 && height > 0) {
+            threeCanvas.width = width;
+            threeCanvas.height = height;
+            
+            threeCamera.left = -width / 2;
+            threeCamera.right = width / 2;
+            threeCamera.top = height / 2;
+            threeCamera.bottom = -height / 2;
+            threeCamera.updateProjectionMatrix();
+            
+            // Cap pixel ratio for mobile performance
+            const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+            threeRenderer.setPixelRatio(pixelRatio);
+            threeRenderer.setSize(width, height);
+        }
     }
 }
 
@@ -320,7 +359,7 @@ class Ball {
         this.rotationY += this.rotationSpeedY;
         
         // Update 3D mesh position and rotation
-        if (this.mesh && threeCanvas) {
+        if (this.mesh && threeCanvas && threeCanvas.width > 0 && threeCanvas.height > 0) {
             // Convert screen coordinates to Three.js coordinates
             // Note: Canvas is mirrored, so we account for that
             const threeX = (this.x + this.size/2) - threeCanvas.width / 2;
@@ -793,8 +832,14 @@ function render() {
     
     if (gameState === 'playing' || gameState === 'ready') {
         // Render 3D basketballs
-        if (threeRenderer && threeScene && threeCamera) {
-            threeRenderer.render(threeScene, threeCamera);
+        if (threeRenderer && threeScene && threeCamera && threeCanvas && threeCanvas.width > 0 && threeCanvas.height > 0) {
+            try {
+                threeRenderer.render(threeScene, threeCamera);
+            } catch (error) {
+                console.warn('Three.js render error:', error);
+                // Fallback to 2D if 3D rendering fails
+                basketballModelLoaded = false;
+            }
         }
         
         // Draw 2D elements on the overlay canvas
@@ -891,8 +936,14 @@ function endGame() {
 async function init() {
     resizeCanvas();
     
+    // Small delay to ensure container is fully rendered on mobile
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
     // Setup Three.js for 3D basketball rendering
     setupThreeJS();
+    
+    // Resize again after Three.js setup to ensure proper dimensions
+    resizeCanvas();
     
     window.addEventListener('resize', resizeCanvas);
     
