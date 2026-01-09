@@ -18,6 +18,7 @@ let balls = [];
 let chips = [];
 let facePosition = null;
 let mouthPosition = null;
+let chinPosition = null;  // For more accurate chin tracking
 let isMouthOpen = false;
 let lastBallSpawn = 0;
 let lastChipSpawn = 0;
@@ -208,9 +209,10 @@ const faceDetection = new FaceDetection({
     locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
 });
 
+// More sensitive detection on mobile
 faceDetection.setOptions({
     model: 'short',
-    minDetectionConfidence: 0.5
+    minDetectionConfidence: isMobileDevice() ? 0.3 : 0.5  // Lower threshold for mobile
 });
 
 faceDetection.onResults(onFaceResults);
@@ -220,11 +222,12 @@ const faceMesh = new FaceMesh({
     locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
 });
 
+// More sensitive tracking on mobile
 faceMesh.setOptions({
     maxNumFaces: 1,
     refineLandmarks: true,
-    minDetectionConfidence: 0.5,
-    minTrackingConfidence: 0.5
+    minDetectionConfidence: isMobileDevice() ? 0.3 : 0.5,  // Lower threshold for mobile
+    minTrackingConfidence: isMobileDevice() ? 0.3 : 0.5   // Lower threshold for mobile
 });
 
 faceMesh.onResults(onFaceMeshResults);
@@ -288,7 +291,7 @@ function onFaceResults(results) {
     }
 }
 
-// Face Mesh Results (for mouth detection)
+// Face Mesh Results (for mouth detection and chin tracking)
 function onFaceMeshResults(results) {
     if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
         const landmarks = results.multiFaceLandmarks[0];
@@ -314,6 +317,28 @@ function onFaceMeshResults(results) {
             y: ((upperLip.y + lowerLip.y) / 2) * canvas.height,
             isOpen: isMouthOpen
         };
+        
+        // Chin tracking for more accurate net positioning (especially on mobile)
+        // Landmark 18 is the chin tip, 175 and 199 are chin corners
+        const chinTip = landmarks[18];
+        const chinLeft = landmarks[175];
+        const chinRight = landmarks[199];
+        
+        // Use chin tip for vertical position, average of corners for horizontal
+        const newChinPosition = {
+            x: ((chinLeft.x + chinRight.x) / 2) * canvas.width,
+            y: chinTip.y * canvas.height
+        };
+        
+        // Smooth chin position for better tracking (especially on mobile)
+        if (chinPosition) {
+            // Use exponential smoothing for smoother movement
+            const smoothingFactor = isMobileDevice() ? 0.3 : 0.5;  // More responsive on mobile
+            chinPosition.x = chinPosition.x * (1 - smoothingFactor) + newChinPosition.x * smoothingFactor;
+            chinPosition.y = chinPosition.y * (1 - smoothingFactor) + newChinPosition.y * smoothingFactor;
+        } else {
+            chinPosition = newChinPosition;
+        }
     }
 }
 
@@ -704,18 +729,30 @@ function drawHeadband(x, y, width, height) {
 function checkCollision(ball) {
     if (!facePosition || ball.caught) return false;
     
-    const netX = facePosition.x;
-    const netY = facePosition.y + facePosition.height * 0.55;
+    let netX, netY;
+    
+    // On mobile, use chin position for more accurate collision detection
+    if (isMobileDevice() && chinPosition) {
+        netX = chinPosition.x;
+        netY = chinPosition.y + 20;  // Position net slightly below chin
+    } else {
+        // Desktop: use face bounding box
+        netX = facePosition.x;
+        netY = facePosition.y + facePosition.height * 0.55;
+    }
+    
     const netWidth = NET_WIDTH;
     
     const ballCenterX = ball.x + ball.size/2;
     const ballCenterY = ball.y + ball.size/2;
     
     // Check if ball is within net area
+    // More lenient collision detection on mobile for better gameplay
+    const collisionMargin = isMobileDevice() ? 35 : 30;
     const dx = Math.abs(ballCenterX - netX);
     const dy = ballCenterY - netY;
     
-    if (dx < netWidth/2 && dy > -20 && dy < 30) {
+    if (dx < netWidth/2 && dy > -20 && dy < collisionMargin) {
         return true;
     }
     
@@ -867,9 +904,19 @@ function render() {
         
         // Draw face decorations and net
         if (facePosition) {
-            // Draw net below face - closer to chin
-            const netY = facePosition.y + facePosition.height * 0.55;
-            drawNet(facePosition.x, netY, NET_WIDTH, NET_HEIGHT);
+            let netX, netY;
+            
+            // On mobile, use chin position for more accurate tracking
+            if (isMobileDevice() && chinPosition) {
+                netX = chinPosition.x;
+                netY = chinPosition.y + 20;  // Position net slightly below chin
+            } else {
+                // Desktop: use face bounding box
+                netX = facePosition.x;
+                netY = facePosition.y + facePosition.height * 0.55;
+            }
+            
+            drawNet(netX, netY, NET_WIDTH, NET_HEIGHT);
         }
         
         // Draw mouth indicator when open
